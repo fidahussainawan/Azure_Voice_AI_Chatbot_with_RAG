@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voice ChatBot - Azure Speech + OpenRouter LLM</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/2.2.19/tailwind.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="/static/css/style.css" rel="stylesheet">
+</head>
+<body class="bg-gradient-to-br from-purple-900 via-blue-900 to-indigo-900 min-h-screen">
+    <!-- Navigation -->
+    <nav class="bg-black bg-opacity-20 backdrop-blur-lg border-b border-white border-opacity-10">
+        <div class="container mx-auto px-4 py-3">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full flex items-center justify-center">
+                        <i class="fas fa-microphone text-white"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold text-white">Voice ChatBot</h1>
+                        <p class="text-sm text-gray-300">Azure Speech + OpenRouter LLM + RAG</p>
+                    </div>
+                </div>
+                
+                <div class="flex items-center space-x-4">
+                    <!-- Status Indicators -->
+                    <div class="flex items-center space-x-2">
+                        <div id="speechStatus" class="w-3 h-3 rounded-full bg-gray-500"></div>
+                        <span class="text-sm text-gray-300">Speech</span>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <div id="llmStatus" class="w-3 h-3 rounded-full bg-gray-500"></div>
+                        <span class="text-sm text-gray-300">LLM</span>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <div id="ragStatus" class="w-3 h-3 rounded-full bg-gray-500"></div>
+                        <span class="text-sm text-gray-300">RAG</span>
+                    </div>
+                    
+                    <!-- Settings Button -->
+                    <button id="settingsBtn" class="text-white hover:text-purple-300 transition-colors">
+                        <i class="fas fa-cog"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Container -->
+    <div class="container mx-auto px-4 py-6 max-w-6xl">
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+            
+            <!-- Chat Interface -->
+            <div class="lg:col-span-3">
+                <div class="bg-white bg-opacity-10 backdrop-blur-lg rounded-xl border border-white border-opacity-20 shadow-2xl">
+                    
+                    <!-- Chat Header -->
+                    <div class="p-4 border-b border-white border-opacity-10">
+                        <div class="flex items-center justify-between">
+                            <h2 class="text-lg font-semibold text-white">Conversation</h2>
+                            <div class="flex items-center space-x-2">
+                                <button id="clearHistoryBtn" class="text-red-400 hover:text-red-300 transition-colors">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                                <button id="exportBtn" class="text-blue-400 hover:text-blue-300 transition-colors">
+                                    <i class="fas fa-download"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Chat Messages -->
+                    <div id="chatMessages" class="h-96 overflow-y-auto p-4 space-y-4">
+                        <!-- Welcome Message -->
+                        <div class="flex items-start space-x-3">
+                            <div class="w-8 h-8 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full flex items-center justify-center flex-shrink-0">
+                                <i class="fas fa-robot text-white text-sm"></i>
+                            </div>
+                            <div class="bg-white bg-opacity-10 rounded-lg px-4 py-2 max-w-xs lg:max-w-md">
+                                <p class="text-white text-sm">
+                                    Hello! I'm your AI assistant. I can understand your voice, answer questions using my knowledge base, and respond with both text and speech. Try speaking to me or upload some documents to get started!
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Voice Controls -->
+                    <div class="p-4 border-t border-white border-opacity-10">
+                        <div class="flex items-center justify-center space-x-4">
+                            
+                            <!-- Voice Recording Button -->
+                            <button id="recordBtn" class="relative w-16 h-16 bg-gradient-to-r from-red-500 to-pink-500 rounded-full flex items-center justify-center shadow-lg hover:shadow-xl transition-all transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed">
+                                <i id="recordIcon" class="fas fa-microphone text-white text-xl"></i>
+                                <div id="recordingRipple" class="absolute inset-0 rounded-full bg-red-500 opacity-0 animate-ping"></div>
+                            </button>
+                            
+                            <!-- Voice Activity Indicator -->
+                            <div class="flex flex-col items-center">
+                                <div id="voiceActivityBar" class="w-32 h-2 bg-gray-700 rounded-full overflow-hidden">
+                                    <div id="voiceActivityLevel" class="h-full bg-gradient-to-r from-green-500 to-yellow-500 rounded-full transition-all duration-150" style="width: 0%"></div>
+                                </div>
+                                <span id="voiceStatus" class="text-xs text-gray-400 mt-1">Click to start speaking</span>
+                            </div>
+                            
+                            <!-- Text Input Toggle -->
+                            <button id="textInputBtn" class="w-12 h-12 bg-white bg-opacity-10 rounded-full flex items-center justify-center hover:bg-opacity-20 transition-colors">
+                                <i class="fas fa-keyboard text-white"></i>
+                            </button>
+                        </div>
+                        
+                        <!-- Text Input (Hidden by default) -->
+                        <div id="textInputContainer" class="mt-4 hidden">
+                            <div class="flex space-x-2">
+                                <input 
+                                    id="textInput" 
+                                    type="text" 
+                                    placeholder="Type your message..."
+                                    class="flex-1 bg-white bg-opacity-10 border border-white border-opacity-20 rounded-lg px-4 py-2 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                >
+                                <button id="sendTextBtn" class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg transition-colors">
+                                    <i class="fas fa-paper-plane"></i>
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <!-- Processing Indicator -->
+                        <div id="processingIndicator" class="mt-4 hidden">
+                            <div class="flex items-center justify-center space-x-2 text-purple-300">
+                                <div class="w-2 h-2 bg-purple-500 rounded-full animate-bounce"></div>
+                                <div class="w-2 h-2 bg-purple-500 rounded-full animate-bounce" style="animation-delay: 0.1s"></div>
+                                <div class="w-2 h-2 bg-purple-500 rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
+                                <span id="processingText" class="text-sm">Processing...</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Sidebar -->
+            <div class="space-y-6">
+                
+                <!-- Document Upload -->
+                <div class="bg-white bg-opacity-10 backdrop-blur-lg rounded-xl border border-white border-opacity-20 p-4">
+                    <h3 class="text-lg font-semibold text-white mb-3">Knowledge Base</h3>
+                    
+                    <!-- Upload Area -->
+                    <div id="uploadArea" class="border-2 border-dashed border-white border-opacity-30 rounded-lg p-6 text-center hover:border-opacity-50 transition-colors cursor-pointer">
+                        <i class="fas fa-cloud-upload-alt text-white text-3xl mb-2"></i>
+                        <p class="text-white text-sm">Drop files here or click to upload</p>
+                        <p class="text-gray-400 text-xs mt-1">Supports: PDF, DOCX, TXT, MD</p>
+                    </div>
+                    
+                    <input type="file" id="fileInput" multiple accept=".pdf,.docx,.txt,.md" class="hidden">
+                    
+                    <!-- Document List -->
+                    <div id="documentList" class="mt-4 space-y-2 max-h-40 overflow-y-auto">
+                        <!-- Documents will be listed here -->
+                    </div>
+                    
+                    <!-- KB Stats -->
+                    <div class="mt-4 text-xs text-gray-300">
+                        <div class="flex justify-between">
+                            <span>Documents:</span>
+                            <span id="docCount">0</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>Chunks:</span>
+                            <span id="chunkCount">0</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Settings Panel -->
+                <div id="settingsPanel" class="bg-white bg-opacity-10 backdrop-blur-lg rounded-xl border border-white border-opacity-20 p-4 hidden">
+                    <h3 class="text-lg font-semibold text-white mb-3">Settings</h3>
+                    
+                    <!-- Voice Settings -->
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-sm text-gray-300 mb-1">Voice</label>
+                            <select id="voiceSelect" class="w-full bg-white bg-opacity-10 border border-white border-opacity-20 rounded-lg px-3 py-2 text-white text-sm">
+                                <option value="en-US-AriaNeural">Aria (Female)</option>
+                                <option value="en-US-JennyNeural">Jenny (Female)</option>
+                                <option value="en-US-GuyNeural">Guy (Male)</option>
+                                <option value="en-US-DavisNeural">Davis (Male)</option>
+                            </select>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm text-gray-300 mb-1">LLM Model</label>
+                            <select id="modelSelect" class="w-full bg-white bg-opacity-10 border border-white border-opacity-20 rounded-lg px-3 py-2 text-white text-sm">
+                                <option value="openai/gpt-3.5-turbo">GPT-3.5 Turbo</option>
+                                <option value="openai/gpt-4">GPT-4</option>
+                                <option value="anthropic/claude-3-sonnet">Claude 3 Sonnet</option>
+                                <option value="google/gemini-pro">Gemini Pro</option>
+                            </select>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm text-gray-300 mb-1">Response Length</label>
+                            <select id="lengthSelect" class="w-full bg-white bg-opacity-10 border border-white border-opacity-20 rounded-lg px-3 py-2 text-white text-sm">
+                                <option value="short">Short</option>
+                                <option value="medium" selected>Medium</option>
+                                <option value="long">Long</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Statistics -->
+                <div class="bg-white bg-opacity-10 backdrop-blur-lg rounded-xl border border-white border-opacity-20 p-4">
+                    <h3 class="text-lg font-semibold text-white mb-3">Session Stats</h3>
+                    <div class="space-y-2 text-sm text-gray-300">
+                        <div class="flex justify-between">
+                            <span>Messages:</span>
+                            <span id="messageCount">0</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>Session Time:</span>
+                            <span id="sessionTime">0:00</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>Avg Response:</span>
+                            <span id="avgResponse">0.0s</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Audio Element for Playback -->
+    <audio id="audioPlayer" controls class="hidden"></audio>
+    
+    <!-- Notification Container -->
+    <div id="notifications" class="fixed top-4 right-4 space-y-2 z-50">
+        <!-- Notifications will appear here -->
+    </div>
+    
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white bg-opacity-10 backdrop-blur-lg rounded-lg p-6 text-center">
+            <div class="w-8 h-8 border-4 border-purple-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+            <p class="text-white">Processing your request...</p>
+        </div>
+    </div>
+
+    <!-- JavaScript -->
+    <script src="/static/js/app.js"></script>
+</body>
+</html>

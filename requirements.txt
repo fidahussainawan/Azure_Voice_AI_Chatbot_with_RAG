@@ -1,0 +1,46 @@
+# Core Framework
+fastapi==0.104.1
+uvicorn[standard]==0.24.0
+python-multipart==0.0.6
+jinja2==3.1.2
+python-dotenv==1.0.0
+
+# Azure Speech Services
+azure-cognitiveservices-speech==1.34.0
+
+# LangChain & RAG
+langchain==0.1.0
+langchain-community==0.0.10
+langchain-openai==0.0.2
+chromadb==0.4.18
+sentence-transformers==2.2.2
+
+# OpenRouter & LLM Integration
+openai==1.6.1
+httpx==0.25.2
+requests==2.31.0
+
+# Document Processing
+pypdf2==3.0.1
+python-docx==1.1.0
+textract==1.6.4
+
+
+# Audio Processing
+pydub==0.25.1
+wave==0.0.2
+
+# Web & Async
+aiofiles==23.2.1
+websockets==12.0
+
+# Utilities
+pydantic==2.5.2
+python-json-logger==2.0.7
+rich==13.7.0
+
+# Development
+pytest==7.4.3
+pytest-asyncio==0.21.1
+black==23.11.0
+flake8==6.1.0
